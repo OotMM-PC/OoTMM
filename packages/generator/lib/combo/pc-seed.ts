@@ -8,6 +8,8 @@ import type { HintTextContext } from './pc-hint-text';
 import { gossipHintText, hintRegionText, junkHintText, npcRewardText, specialCondText } from './pc-hint-text';
 import { worldConfig } from './randomizer/world-config';
 import type { PcSeedLogic } from './pc-seed-logic';
+import type { PcSeedPlace, PcSeedPlaceTable } from './pc-places';
+import { makePcSeedPlaces } from './pc-places';
 import { makePcSeedLogic } from './pc-seed-logic';
 import { prepareRandomSettings } from './random-settings';
 import { RandomizerPatcherStartingItems } from './randomizer/starting-items';
@@ -25,6 +27,8 @@ type PcSeedPlacement = {
   checkType: string;
   checkNativeId: number | string;
   checkFlag?: number;
+  checkPlaces?: string[];
+  checkRegion: string;
   itemGame: Game;
   itemId: string;
   itemName: string;
@@ -143,6 +147,7 @@ type PcSeedArtifact = {
   // Boss and warp arrays use dungeon order; warp bit 31 marks MM destinations.
   bossIds: number[];
   dungeonWarps: number[];
+  places: PcSeedPlace[];
   placements: PcSeedPlacement[];
   entrances: PcSeedEntrance[];
   startingItems: PcSeedStartingItem[];
@@ -249,7 +254,7 @@ export function makeNativeCheckAliases(game: Game, locationId: string, checkId: 
   return [...aliases].filter(alias => alias !== checkId).sort((a, b) => a.localeCompare(b));
 }
 
-function makePlacements(logic: LogicResult, worldId: number, settings: Settings): PcSeedPlacement[] {
+function makePlacements(logic: LogicResult, worldId: number, settings: Settings, placeTable: PcSeedPlaceTable): PcSeedPlacement[] {
   const placements: PcSeedPlacement[] = [];
 
   for (const [location, playerItem] of logic.items) {
@@ -277,6 +282,8 @@ function makePlacements(logic: LogicResult, worldId: number, settings: Settings)
       checkType: check.type,
       checkNativeId: check.id,
       checkFlag,
+      checkPlaces: placeTable.checkPlaces.get(locData.id),
+      checkRegion: logic.worlds[worldId].regions[locData.id],
       itemGame: item.itemGame,
       itemId: item.itemId,
       itemName: item.itemName,
@@ -580,6 +587,7 @@ function makeDungeonEntrances(logic: LogicResult, worldId: number): PcSeedDungeo
 }
 
 export function makePcSeedArtifact(logic: LogicResult, opts: Options, worldId: number, teamId: string, cosmetics: PcSeedCosmetics): string {
+  const placeTable = makePcSeedPlaces(logic.worlds[worldId]);
   const artifact: PcSeedArtifact = {
     format: FORMAT,
     generatorVersion: GENERATOR_VERSION,
@@ -603,7 +611,8 @@ export function makePcSeedArtifact(logic: LogicResult, opts: Options, worldId: n
     dungeonEntrances: makeDungeonEntrances(logic, worldId),
     bossIds: [...logic.worlds[worldId].bossIds],
     dungeonWarps: DUNGEON_WARP_ENTRANCE_NAMES.map(e => resolvedAbsEntrance(e, logic, worldId)),
-    placements: makePlacements(logic, worldId, opts.settings),
+    places: placeTable.places,
+    placements: makePlacements(logic, worldId, opts.settings, placeTable),
     entrances: makeEntrances(logic, worldId),
     startingItems: makeStartingItems(logic, worldId, opts.settings),
     hints: makeHints(logic, worldId, opts.settings),
