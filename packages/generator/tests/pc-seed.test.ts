@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { Random, SETTINGS } from '@ootmm/core';
+import { Monitor, options, Random, SETTINGS } from '@ootmm/core';
+import { logic as runLogic } from '@ootmm/logic';
 
-import { generatePcSeed, makeNativeCheckAliases, pcCheckId } from '../lib/combo/pc-seed';
+import { generatePcSeed, makeNativeCheckAliases, makePcSeedArtifact, pcCheckId } from '../lib/combo/pc-seed';
+import { playerPcSeedCosmetics } from '../lib/combo/pc-seed-cosmetics';
 import { parsePcSeedSettingsPatch, REMOVED_V30_SETTINGS } from '../lib/combo/pc-seed-settings';
 
 describe('pc seed v31 settings', () => {
@@ -223,5 +225,46 @@ describe('pc seed gossip hints', () => {
     for (const hint of gossip.filter((h) => h.type === 'path')) {
       expect(hint.text).toContain(hint.pathText);
     }
+  });
+});
+
+describe('pc seed shared gossip hints', () => {
+  it('words hints about another world for that world and names its checks', async () => {
+    const opts = options({ seed: 'pc-shared-hints', settings: { mode: 'multi', players: 2 } });
+    const result = await runLogic(new Monitor({ onLog: () => {}, onProgress: () => {} }, false), opts);
+    const random = new Random();
+    await random.seed('pc-shared-hints');
+    const cosmetics = playerPcSeedCosmetics(random, opts);
+    const artifacts = [0, 1].map((world) => JSON.parse(makePcSeedArtifact(result, opts, world, '00'.repeat(16), cosmetics[world])));
+    const placements = artifacts.map((artifact) => new Map<string, { itemId: string }>(
+      artifact.placements.map((p: { checkId: string; itemId: string }) => [p.checkId, p])));
+
+    let shared = 0;
+    artifacts.forEach((artifact, world) => {
+      for (const hint of artifact.hints.gossip as Array<Record<string, any>>) {
+        const target = hint.type === 'item-exact' ? hint.checkWorld - 1 : hint.region?.world;
+        if (hint.type === 'junk' || target === world) {
+          expect(hint.shared).toBeUndefined();
+          continue;
+        }
+
+        shared++;
+        expect(hint.shared.text.length).toBeGreaterThan(0);
+        expect(hint.shared.text).not.toContain(`World ${target + 1}`);
+        if (hint.region) {
+          expect(hint.shared.text).toContain(hint.shared.regionText);
+        }
+        if (hint.type === 'path') {
+          expect(hint.shared.text).toContain(hint.shared.pathText);
+        }
+        if (hint.type === 'item-exact') {
+          expect(hint.checks).toHaveLength(hint.items.length);
+          for (const check of hint.checks as Array<{ checkId: string; item: number }>) {
+            expect(placements[target].get(check.checkId)?.itemId).toBe(hint.items[check.item].itemId);
+          }
+        }
+      }
+    });
+    expect(shared).toBeGreaterThan(0);
   });
 });

@@ -92,6 +92,12 @@ type PcSeedHintCheck = {
   item: number; // index into items
 };
 
+type PcSeedHintShared = {
+  text: string;
+  regionText?: string;
+  pathText?: string;
+};
+
 type PcSeedGossipHint = {
   stone: string;   // GOSSIPS_BY_LOCATION key (stone display name)
   stoneGame: Game;
@@ -105,11 +111,12 @@ type PcSeedGossipHint = {
   checkId?: number;            // item-exact: og named-check id (u8; MM ids have the high bit set)
   checkName?: string;          // item-exact: named-check key (readability / fallback)
   checkWorld?: number;         // item-exact: 1-based world holding the check
-  checks?: PcSeedHintCheck[];  // item-exact in this world: placement check ids with the item each one holds
+  checks?: PcSeedHintCheck[];  // item-exact: placement check ids in checkWorld with the item each one holds
   items?: PcSeedHintItem[];    // item-exact (1..3) / item-region (1)
   pathText?: string;           // path: path name as worded in the hint
   junkId?: number;             // junk: index into og kJunkHints (mod 30)
   text: string;
+  shared?: PcSeedHintShared;   // about another world: the hint worded for that world's player
 };
 
 type PcSeedHints = {
@@ -436,6 +443,18 @@ function gossipText(ctx: HintTextContext, rec: PcSeedGossipHint, items: PlayerIt
   }
 }
 
+function sharedHint(logic: LogicResult, target: number, settings: Settings, rec: PcSeedGossipHint, items: PlayerItem[]): PcSeedHintShared {
+  const ctx: HintTextContext = { settings, config: worldConfig(logic.worlds[target], settings), playerId: target + 1 };
+  const shared: PcSeedHintShared = { text: gossipText(ctx, rec, items) };
+  if (rec.region) {
+    shared.regionText = hintRegionText(ctx, rec.region.regionId, rec.region.world + 1, false);
+  }
+  if (rec.type === 'path') {
+    shared.pathText = pathText(rec.pathId!, rec.pathSubId!) + playerSuffix(ctx, rec.pathPlayer!);
+  }
+  return shared;
+}
+
 function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcSeedHints {
   const wh = logic.hints[worldId];
   const ctx: HintTextContext = { settings, config: worldConfig(logic.worlds[worldId], settings), playerId: worldId + 1 };
@@ -487,9 +506,7 @@ function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcS
         rec.checkName = h.check;
         rec.checkWorld = h.world + 1;
         rec.items = hintItems(h.items, h.importances, settings);
-        if (h.world === worldId) {
-          rec.checks = gossipChecks(logic, worldId, h.check);
-        }
+        rec.checks = gossipChecks(logic, h.world, h.check);
         break;
       }
       case 'item-region':
@@ -500,7 +517,12 @@ function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcS
         rec.junkId = h.id;
         break;
     }
-    rec.text = gossipText(ctx, rec, h.type === 'item-exact' ? h.items : h.type === 'item-region' ? [h.item] : []);
+    const textItems = h.type === 'item-exact' ? h.items : h.type === 'item-region' ? [h.item] : [];
+    rec.text = gossipText(ctx, rec, textItems);
+    const target = h.type === 'item-exact' ? h.world : rec.region?.world;
+    if (target !== undefined && target !== worldId) {
+      rec.shared = sharedHint(logic, target, settings, rec, textItems);
+    }
     gossip.push(rec);
   }
   gossip.sort((a, b) => a.stone.localeCompare(b.stone));
