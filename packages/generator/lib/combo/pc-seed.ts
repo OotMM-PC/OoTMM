@@ -1,11 +1,11 @@
 import type { Game, Options, OptionsInput, PlayerItem, Region, Settings } from '@ootmm/core';
 import type { LogicResult, Location } from '@ootmm/logic';
 
-import { ENTRANCES, GOSSIPS_BY_LOCATION, HINTS, ItemHelpers, makePlayerItem, Monitor, options as resolveOptions, Random, randString, REGIONS, regionData, SCENES } from '@ootmm/core';
+import { ENTRANCES, GOSSIPS_BY_LOCATION, HINTS, hintLocations, ItemHelpers, makePlayerItem, Monitor, options as resolveOptions, Random, randString, REGIONS, regionData, SCENES } from '@ootmm/core';
 import { BOSS_INDEX_BY_DUNGEON, DUNGEON_ENTRANCES, DUNGEONS_BY_KEY, END_BOSS_METADATA, FIXED_HINTS_LOCATIONS, locationData, logic as runLogic, makeLocation, PATH_EVENT_DATA } from '@ootmm/logic';
 import { itemName } from './names';
 import type { HintTextContext } from './pc-hint-text';
-import { gossipHintText, hintRegionText, junkHintText, npcRewardText, specialCondText } from './pc-hint-text';
+import { gossipHintText, hintRegionText, junkHintText, npcRewardText, pathText, playerSuffix, specialCondText } from './pc-hint-text';
 import { worldConfig } from './randomizer/world-config';
 import type { PcSeedLogic } from './pc-seed-logic';
 import type { PcSeedPlace, PcSeedPlaceTable } from './pc-places';
@@ -87,6 +87,11 @@ type PcSeedHintItem = {
   importance: number; // -1 non-major, 0 unreachable, 1 not required, 2 sometimes required, 3 required
 };
 
+type PcSeedHintCheck = {
+  checkId: string;
+  item: number; // index into items
+};
+
 type PcSeedGossipHint = {
   stone: string;   // GOSSIPS_BY_LOCATION key (stone display name)
   stoneGame: Game;
@@ -100,7 +105,9 @@ type PcSeedGossipHint = {
   checkId?: number;            // item-exact: og named-check id (u8; MM ids have the high bit set)
   checkName?: string;          // item-exact: named-check key (readability / fallback)
   checkWorld?: number;         // item-exact: 1-based world holding the check
+  checks?: PcSeedHintCheck[];  // item-exact in this world: placement check ids with the item each one holds
   items?: PcSeedHintItem[];    // item-exact (1..3) / item-region (1)
+  pathText?: string;           // path: path name as worded in the hint
   junkId?: number;             // junk: index into og kJunkHints (mod 30)
   text: string;
 };
@@ -384,6 +391,18 @@ function hintRegionWithText(ctx: HintTextContext, region: Region): PcSeedHintReg
   return { ...r, text: hintRegionText(ctx, r.regionId, r.world + 1, true) };
 }
 
+function gossipRegion(ctx: HintTextContext, region: Region): PcSeedHintRegion {
+  const r = hintRegion(region);
+  return { ...r, text: hintRegionText(ctx, r.regionId, r.world + 1, false) };
+}
+
+function gossipChecks(logic: LogicResult, worldId: number, hint: string): PcSeedHintCheck[] {
+  const world = logic.worlds[worldId];
+  return hintLocations(hint)
+    .filter((location) => world.locations.has(location))
+    .map((location, item) => ({ checkId: pcCheckId(world.checks[location].game, location), item }));
+}
+
 function staticReward(ctx: HintTextContext, logic: LogicResult, worldId: number, location: string, importance: number): string {
   const loc = makeLocation(location, worldId);
   const placed = logic.items.get(loc);
@@ -433,7 +452,7 @@ function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcS
     const rec: PcSeedGossipHint = { stone, stoneGame: h.game, stoneKey, type: h.type, text: '' };
     switch (h.type) {
       case 'path': {
-        rec.region = hintRegion(h.region);
+        rec.region = gossipRegion(ctx, h.region);
         const { path } = h;
         rec.pathPlayer = path.player === 'all' ? 0 : path.player + 1;
         switch (path.type) {
@@ -456,10 +475,11 @@ function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcS
             rec.pathId = 5; rec.pathSubId = PATH_EVENT_DATA.findIndex((e) => e.key === path.event);
             break;
         }
+        rec.pathText = pathText(rec.pathId!, rec.pathSubId!) + playerSuffix(ctx, rec.pathPlayer);
         break;
       }
       case 'foolish':
-        rec.region = hintRegion(h.region);
+        rec.region = gossipRegion(ctx, h.region);
         break;
       case 'item-exact': {
         const checkId = (HINTS as Record<string, number>)[h.check];
@@ -467,10 +487,13 @@ function makeHints(logic: LogicResult, worldId: number, settings: Settings): PcS
         rec.checkName = h.check;
         rec.checkWorld = h.world + 1;
         rec.items = hintItems(h.items, h.importances, settings);
+        if (h.world === worldId) {
+          rec.checks = gossipChecks(logic, worldId, h.check);
+        }
         break;
       }
       case 'item-region':
-        rec.region = hintRegion(h.region);
+        rec.region = gossipRegion(ctx, h.region);
         rec.items = hintItems([h.item], [h.importance], settings);
         break;
       case 'junk':

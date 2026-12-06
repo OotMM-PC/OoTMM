@@ -198,3 +198,30 @@ describe('pc seed random starting age', () => {
       }
     });
 });
+
+describe('pc seed gossip hints', () => {
+  it('ties item hints to placements and words regions and paths like the sentence', async () => {
+    const artifact = JSON.parse(await generatePcSeed({ seed: 'pc-gossip-hints' }));
+    const placements = new Map<string, { itemId: string }>(
+      artifact.placements.map((p: { checkId: string; itemId: string }) => [p.checkId, p]));
+    const gossip = artifact.hints.gossip as Array<Record<string, any>>;
+
+    const exact = gossip.filter((h) => h.type === 'item-exact');
+    expect(exact.length).toBeGreaterThan(0);
+    for (const hint of exact) {
+      expect(hint.checks).toHaveLength(hint.items.length);
+      hint.checks.forEach((check: { checkId: string; item: number }, index: number) => {
+        expect(check.item).toBe(index);
+        expect(placements.get(check.checkId)?.itemId).toBe(hint.items[check.item].itemId);
+      });
+    }
+
+    for (const hint of gossip.filter((h) => h.region)) {
+      expect(hint.region.text.length).toBeGreaterThan(0);
+      expect(hint.text).toContain(hint.region.text);
+    }
+    for (const hint of gossip.filter((h) => h.type === 'path')) {
+      expect(hint.text).toContain(hint.pathText);
+    }
+  });
+});

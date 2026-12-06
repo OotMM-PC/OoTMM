@@ -175,7 +175,7 @@ export function hintItemName(ctx: HintTextContext, index: number, importance: nu
   return text + importanceText(ctx, id, importance);
 }
 
-function playerSuffix(ctx: HintTextContext, player: number): string {
+export function playerSuffix(ctx: HintTextContext, player: number): string {
   if (player !== 0 && player !== 0xff && player !== ctx.playerId) {
     return ` for %yPlayer ${player}%w`;
   }
@@ -222,7 +222,7 @@ function checkText(ctx: HintTextContext, checkId: number, world: number): { text
   return { text: `${check[0]}%w${worldSuffix(ctx, world)}`, plural: check[1] };
 }
 
-function pathText(path: number, subPath: number): string {
+export function pathText(path: number, subPath: number): string {
   switch (path) {
     case 0:
       return '%yWay of the Hero';
