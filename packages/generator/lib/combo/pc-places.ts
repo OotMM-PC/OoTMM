@@ -1,7 +1,7 @@
-import type { Game } from '@ootmm/core';
+import type { Entrance, Game } from '@ootmm/core';
 import type { World } from '@ootmm/logic';
 
-import { SCENES } from '@ootmm/core';
+import { ENTRANCES, POOL, SCENES, WORLD } from '@ootmm/core';
 
 export type PcSeedPlaceScene = {
   game: Game;
@@ -16,6 +16,13 @@ export type PcSeedPlace = {
   instance?: number;
   room?: number;
   entrance?: number;
+  doors?: PcSeedPlaceLink[];
+  neighbours?: PcSeedPlaceLink[];
+};
+
+export type PcSeedPlaceLink = {
+  entrance: string;
+  to: string;
 };
 
 type SceneName = keyof typeof SCENES;
@@ -64,7 +71,7 @@ const DUNGEON_PLACES: { [dungeon: string]: DungeonPlace } = {
   Moon: { name: 'Clock Tower Roof', scenes: ['MM_CLOCK_TOWER_ROOFTOP'] },
 };
 
-const DUNGEON_PLACE_ALIASES: { [dungeon: string]: string } = { IST: 'ST' };
+const DUNGEON_PLACE_ALIASES: { [dungeon: string]: string } = { IST: 'ST', BtWE: 'BtW' };
 
 const SCENE_PLACES: [string, SceneName[]][] = [
   ['Market', ['OOT_MARKET_CHILD_DAY', 'OOT_MARKET_CHILD_NIGHT', 'OOT_MARKET_ADULT', 'OOT_MARKET_ENTRANCE_CHILD_DAY', 'OOT_MARKET_ENTRANCE_CHILD_NIGHT', 'OOT_MARKET_ENTRANCE_ADULT', 'OOT_BACK_ALLEY_DAY', 'OOT_BACK_ALLEY_NIGHT']],
@@ -282,6 +289,83 @@ const AREA_SCENES: { [area: string]: SceneName } = {
   'MM Zora Cape Pot Game': 'MM_ZORA_CAPE',
 };
 
+const DOOR_AREA_SCENES: { [area: string]: SceneName } = {
+  'OOT Market Entryway': 'OOT_MARKET_ENTRANCE_CHILD_DAY',
+  'OOT Market Pot House': 'OOT_GUARD_HOUSE',
+  'OOT Back Alley': 'OOT_BACK_ALLEY_DAY',
+  'OOT Bombchu Bowling': 'OOT_BOMBCHU_BOWLING_ALLEY',
+  'OOT Market Bombchu Shop': 'OOT_BOMBCHU_SHOP',
+  'OOT Market Potion Shop': 'OOT_MARKET_POTION_SHOP',
+  'OOT Market Mask Shop': 'OOT_HAPPY_MASK_SHOP',
+  'OOT Temple of Time Entryway': 'OOT_TEMPLE_OF_TIME_EXTERIOR_CHILD_DAY',
+  'OOT Gerudo Valley Tent': 'OOT_CARPENTER_TENT',
+  'OOT Kakariko Carpenter House': 'OOT_CARPENTER_BOSS_HOUSE',
+  'OOT Kakariko Balcony': 'OOT_KAKARIKO_VILLAGE',
+  'OOT Kakariko Potion Shop Back': 'OOT_KAKARIKO_POTION_SHOP',
+  'OOT Dampe House': 'OOT_GRAVEKEEPER_HUT',
+  'OOT Near Fairy Fountain Din': 'OOT_HYRULE_CASTLE',
+  'OOT Near Fairy Fountain Defense': 'OOT_GANON_CASTLE_EXTERIOR',
+  'OOT Hyrule Castle Near Grotto': 'OOT_HYRULE_CASTLE',
+  'MM Clock Town Near Clock Tower': 'MM_CLOCK_TOWN_SOUTH',
+  'MM Clock Tower': 'MM_CLOCK_TOWER_INTERIOR',
+  'MM Clock Town East SPI Roof': 'MM_CLOCK_TOWN_EAST',
+  'MM Mayor\'s Residence': 'MM_MAYOR_HOUSE',
+  'MM Astral Observatory Balcony': 'MM_TERMINA_FIELD',
+  'MM Astral Observatory Telescope': 'MM_OBSERVATORY',
+  'MM Curiosity Shop Telescope': 'MM_CURIOSITY_SHOP',
+  'MM Pirate Fortress Telescope': 'MM_PIRATE_FORTRESS_INTERIOR',
+  'MM Near Swamp Grotto': 'MM_SOUTHERN_SWAMP',
+  'MM Near Deku Shrine': 'MM_DEKU_PALACE',
+  'MM Deku Shrine': 'MM_DEKU_SHRINE',
+  'MM Deku Palace Throne': 'MM_DEKU_KING_CHAMBER',
+  'MM Deku Palace Near Cage': 'MM_DEKU_PALACE',
+  'MM Deku Palace Near Beans Grotto': 'MM_DEKU_PALACE',
+  'MM Deku Palace Near US Beans Grotto': 'MM_DEKU_PALACE',
+  'MM Deku Palace Near JP Grotto Climb Left': 'MM_DEKU_PALACE',
+  'MM Deku Palace Near JP Grotto Climb Right': 'MM_DEKU_PALACE',
+  'MM Deku Palace Near JP Grotto Line Start': 'MM_DEKU_PALACE',
+  'MM Deku Palace Corner Ledge Top': 'MM_DEKU_PALACE',
+  'MM JP Grotto Climb Left': 'MM_DEKU_PALACE',
+  'MM JP Grotto Climb Right': 'MM_DEKU_PALACE',
+  'MM JP Grotto Line Start': 'MM_DEKU_PALACE',
+  'MM JP Grotto Line End': 'MM_DEKU_PALACE',
+  'MM Near Village Grotto': 'MM_MOUNTAIN_VILLAGE_WINTER',
+  'MM Front of Lone Peak Shrine': 'MM_GORON_VILLAGE_WINTER',
+  'MM Near Goron Race': 'MM_TWIN_ISLANDS_WINTER',
+  'MM Ranch House': 'MM_RANCH_HOUSE_BARN',
+  'MM Great Bay Coast Platform': 'MM_GREAT_BAY_COAST',
+  'MM GBC Near Cow Grotto': 'MM_GREAT_BAY_COAST',
+  'MM Fisher\'s Hut': 'MM_FISHERMAN_HUT',
+  'MM Great Bay Near Fairy Fountain': 'MM_ZORA_CAPE',
+  'MM Japas\' Room': 'MM_ZORA_HALL_ROOMS',
+  'MM Tijo\'s Room': 'MM_ZORA_HALL_ROOMS',
+  'MM Ikana Canyon': 'MM_IKANA_CANYON',
+  'MM Ikana Valley Near Secret Shrine': 'MM_IKANA_CANYON',
+  'MM Ikana Spring Water Cave': 'MM_IKANA_CANYON',
+};
+
+const LINK_AREA_SCENES: { [area: string]: SceneName[] } = {
+  'OOT Market Castle Entry': ['OOT_HYRULE_CASTLE', 'OOT_GANON_CASTLE_EXTERIOR'],
+  'OOT Hyrule Castle Courtyard': ['OOT_CASTLE_COURTYARD'],
+  'MM Swamp Canopy Front': ['MM_SOUTHERN_SWAMP'],
+  'MM Near Swamp Spider House': ['MM_SOUTHERN_SWAMP'],
+  'MM Woods of Mystery Lost': ['MM_WOODS_MYSTERY'],
+  'MM Near Romani Ranch': ['MM_MILK_ROAD'],
+  'MM Behind Gorman Fence': ['MM_MILK_ROAD'],
+  'MM Gorman Track Back': ['MM_GORMAN_TRACK'],
+};
+
+const LINK_AREA_DUNGEONS: { [area: string]: string } = {
+  'OOT Ganon Castle Stairs': 'Ganon',
+};
+
+const DOOR_EXIT_TYPES: ReadonlySet<string> = new Set(['grotto-exit', 'indoors-exit', 'grave-exit', 'indoors-link']);
+const DOORS_WITHOUT_EXIT: ReadonlySet<string> = new Set(['MM_SAKON_HIDEOUT']);
+const UNLINKED_TYPES: ReadonlySet<string> = new Set(['boss', 'spawn-child', 'spawn-adult', 'wallmaster', 'none']);
+const FIXED_DOORS: [string, string][] = [['OOT Back Alley', 'OOT Dog Lady House']];
+const FIXED_NEIGHBOURS: [string, string][] = [['OOT Hyrule Castle', 'OOT Hyrule Castle Courtyard'], ['OOT Hyrule Castle Courtyard', 'OOT Hyrule Castle']];
+const OUTER_TYPES: ReadonlySet<string> = new Set(['overworld', 'overworld-pf', 'region', 'region-exit', 'region-extra', 'region-shortcut', 'dungeon-exit']);
+
 export const WHOLE_GAME_AREAS: ReadonlySet<string> = new Set(['OOT EGGS', 'MM Oath to Order']);
 
 const KEYED_SCENES: ReadonlySet<SceneName> = new Set(Object.values(KEYED_PLACES).map(p => p.scene));
@@ -320,6 +404,161 @@ function lairOwner(world: World, dungeon: string): string {
     throw new Error(`Boss lair of ${dungeon} has ${owners.size} owning dungeons`);
   }
   return [...owners][0];
+}
+
+type StaticArea = { scenes: Set<SceneName>; region?: string };
+
+function staticAreas(): Map<string, StaticArea> {
+  const sceneOf = new Map<string, SceneName>();
+  for (const [game, entries] of Object.entries(POOL)) {
+    for (const entry of entries as { location: string; scene: string }[]) {
+      sceneOf.set(`${game.toUpperCase()} ${entry.location}`, `${game.toUpperCase()}_${entry.scene}` as SceneName);
+    }
+  }
+  const areas = new Map<string, StaticArea>();
+  for (const [world, files] of Object.entries(WORLD)) {
+    const prefix = world.startsWith('mm') ? 'MM' : 'OOT';
+    for (const fileAreas of Object.values(files as { [file: string]: { [area: string]: { region?: string; locations?: object } } })) {
+      for (const [area, data] of Object.entries(fileAreas)) {
+        const entry = areas.get(`${prefix} ${area}`) ?? { scenes: new Set<SceneName>() };
+        if (data.region && data.region !== 'NONE') {
+          entry.region = `${prefix}_${data.region}`;
+        }
+        for (const location of Object.keys(data.locations ?? {})) {
+          const scene = sceneOf.get(`${prefix} ${location}`);
+          if (scene) {
+            entry.scenes.add(scene);
+          }
+        }
+        areas.set(`${prefix} ${area}`, entry);
+      }
+    }
+  }
+  return areas;
+}
+
+function entranceType(key: string): string {
+  return ENTRANCES[key as Entrance].type;
+}
+
+function isDoor(key: string): boolean {
+  const reverse = ENTRANCES[key as Entrance].reverse;
+  return DOORS_WITHOUT_EXIT.has(key) || (reverse !== undefined && DOOR_EXIT_TYPES.has(entranceType(reverse)));
+}
+
+function isDoorExit(key: string): boolean {
+  return DOOR_EXIT_TYPES.has(entranceType(key)) || [...DOORS_WITHOUT_EXIT].some(door => ENTRANCES[door as Entrance].reverse === key);
+}
+
+function isLinked(key: string): boolean {
+  const type = entranceType(key);
+  return !UNLINKED_TYPES.has(type) && !type.startsWith('one-way');
+}
+
+type PlaceLinks = { doors: PcSeedPlaceLink[]; neighbours: PcSeedPlaceLink[] };
+
+function placeLinks(world: World, places: Map<string, PcSeedPlace>, sceneToPlace: Map<SceneName, string>): Map<string, PlaceLinks> {
+  const statics = staticAreas();
+  const directPlaces = (area: string): string[] => {
+    const keyed = KEYED_PLACES[area];
+    if (keyed) {
+      return [keyedPlaceId(keyed)];
+    }
+    const dungeon = LINK_AREA_DUNGEONS[area] ?? world.areas[area]?.dungeon;
+    if (dungeon && places.has(dungeonPlaceId(dungeon))) {
+      return [dungeonPlaceId(dungeon)];
+    }
+    const listed = LINK_AREA_SCENES[area];
+    const scene = AREA_SCENES[area] ?? DOOR_AREA_SCENES[area];
+    const scenes = listed ?? (scene ? [scene] : [...statics.get(area)?.scenes ?? []]);
+    const ids = new Set(scenes.map(s => sceneToPlace.get(s)).filter(id => id !== undefined));
+    if (!listed && ids.size > 1) {
+      throw new Error(`PC seed export has checks in more than one place for area ${area}`);
+    }
+    return [...ids];
+  };
+
+  const regionPlaces = new Map<string, Set<string>>();
+  for (const [area, data] of statics) {
+    const ids = data.region && world.areas[area] ? directPlaces(area) : [];
+    if (ids.length === 1) {
+      regionPlaces.set(data.region!, (regionPlaces.get(data.region!) ?? new Set()).add(ids[0]));
+    }
+  }
+
+  const areaPlaces = (area: string): string[] => {
+    const direct = directPlaces(area);
+    if (direct.length > 0) {
+      return direct;
+    }
+    const region = statics.get(area)?.region;
+    const ids = region ? regionPlaces.get(region) : undefined;
+    return ids?.size === 1 ? [...ids] : [];
+  };
+
+  const endPlaces = (area: string, entrance: string): string[] => {
+    const ids = areaPlaces(area);
+    if (ids.length === 0) {
+      throw new Error(`PC seed export has no place for area ${area} of ${entrance}`);
+    }
+    return ids;
+  };
+
+  const outer = new Set<string>();
+  for (const [key, entrance] of Object.entries(ENTRANCES)) {
+    if (OUTER_TYPES.has(entrance.type) && world.areas[entrance.from]) {
+      endPlaces(entrance.from, key).forEach(id => outer.add(id));
+    }
+  }
+
+  const links = new Map<string, PlaceLinks>();
+  const seen = new Set<string>();
+  const add = (kind: keyof PlaceLinks, from: string, to: string, entrance: string) => {
+    const key = `${kind}|${from}|${to}|${entrance}`;
+    if (from === to || seen.has(key) || (kind === 'doors' && outer.has(to))) {
+      return;
+    }
+    seen.add(key);
+    const entry = links.get(from) ?? { doors: [], neighbours: [] };
+    entry[kind].push({ entrance, to });
+    links.set(from, entry);
+  };
+
+  for (const [key, entrance] of Object.entries(ENTRANCES)) {
+    if (!world.areas[entrance.from] || !isLinked(key)) {
+      continue;
+    }
+    const target = world.entranceOverrides.get(key) ?? key;
+    const destination = ENTRANCES[target as Entrance];
+    if (!isLinked(target) || !world.areas[destination.to] || (isDoorExit(key) && isDoorExit(target))) {
+      continue;
+    }
+    const kind = isDoor(key) && isDoor(target) ? 'doors' : 'neighbours';
+    for (const from of endPlaces(entrance.from, key)) {
+      for (const to of endPlaces(destination.to, target)) {
+        add(kind, from, to, key);
+      }
+    }
+  }
+
+  for (const [kind, pairs] of [['doors', FIXED_DOORS], ['neighbours', FIXED_NEIGHBOURS]] as const) {
+    for (const [from, to] of pairs) {
+      if (world.areas[from] && world.areas[to]) {
+        for (const a of endPlaces(from, to)) {
+          for (const b of endPlaces(to, from)) {
+            add(kind, a, b, '');
+          }
+        }
+      }
+    }
+  }
+
+  const byTarget = (a: PcSeedPlaceLink, b: PcSeedPlaceLink) => a.to.localeCompare(b.to) || a.entrance.localeCompare(b.entrance);
+  for (const entry of links.values()) {
+    entry.doors.sort(byTarget);
+    entry.neighbours.sort(byTarget);
+  }
+  return links;
 }
 
 export function makePcSeedPlaces(world: World): PcSeedPlaceTable {
@@ -397,6 +636,16 @@ export function makePcSeedPlaces(world: World): PcSeedPlaceTable {
       ids.add(id);
     }
     checkPlaces.set(location, [...ids].sort());
+  }
+
+  for (const [id, { doors, neighbours }] of placeLinks(world, places, sceneToPlace)) {
+    const place = places.get(id)!;
+    if (doors.length > 0) {
+      place.doors = doors;
+    }
+    if (neighbours.length > 0) {
+      place.neighbours = neighbours;
+    }
   }
 
   return {
